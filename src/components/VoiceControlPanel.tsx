@@ -47,22 +47,22 @@ export const VoiceControlPanel: React.FC<VoiceControlPanelProps> = ({ settings, 
   };
 
   return (
-    <section className="rounded-xl border border-[#222938] bg-[#12161E] p-5 md:p-6 space-y-6">
+    <section className="min-w-0 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 md:p-6 space-y-6 transition-colors">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
+        <div className="min-w-0">
+          <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
             01. Voice &amp; Background Music
           </h2>
-          <p className="text-xs text-[#8C98AB] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Remove instruments to hear the singer clearly, or adjust voice pitch and tone.
           </p>
         </div>
       </div>
 
       {/* Sound Mode Segmented Control */}
-      <div className="space-y-2">
-        <span className="text-xs font-medium text-[#94A3B8]">Quick Sound Mode</span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-lg bg-[#0B0D11] border border-[#1E2430]">
+      <div className="space-y-2 min-w-0">
+        <span className="text-xs font-medium text-[var(--text-secondary)]">Quick Sound Mode</span>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)]">
           {SOUND_MODES.map((m) => {
             const active = settings.soundMode === m.id;
             return (
@@ -70,10 +70,10 @@ export const VoiceControlPanel: React.FC<VoiceControlPanelProps> = ({ settings, 
                 key={m.id}
                 type="button"
                 onClick={() => handleModeClick(m.id, m.defaultRemoval, m.defaultCleanup)}
-                className={`px-2.5 py-2 rounded-md text-xs font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
+                className={`min-w-0 px-2.5 py-2 rounded-md text-xs font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
                   active
-                    ? 'bg-teal-500 text-[#071513] font-semibold'
-                    : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#161C27]'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-semibold'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
                 {m.label}
@@ -164,10 +164,10 @@ export const VoiceControlPanel: React.FC<VoiceControlPanelProps> = ({ settings, 
       </div>
 
       {/* Voice Tone & Loudness Shaping */}
-      <div className="pt-5 border-t border-[#1E2430] space-y-4">
+      <div className="pt-5 border-t border-[var(--border-subtle)] space-y-4">
         <div className="flex items-baseline justify-between">
-          <h3 className="text-sm font-semibold text-[#E2E8F0]">Shape the Voice</h3>
-          <span className="text-xs text-[#7B879B]">Double-click any label to reset</span>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Shape the Voice</h3>
+          <span className="text-xs text-[var(--text-muted)]">Double-click any label to reset</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
@@ -229,11 +229,11 @@ export const VoiceControlPanel: React.FC<VoiceControlPanelProps> = ({ settings, 
       </div>
 
       {/* Optional Collapsible Range Fine-Tuning */}
-      <div className="pt-3 border-t border-[#1E2430]">
+      <div className="pt-3 border-t border-[var(--border-subtle)]">
         <button
           type="button"
           onClick={() => setShowRangeTune((v) => !v)}
-          className="flex items-center justify-between w-full py-1 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+          className="flex items-center justify-between w-full py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
         >
           <span>Fine-Tune Voice Frequency Range (Optional)</span>
           {showRangeTune ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -248,7 +248,7 @@ export const VoiceControlPanel: React.FC<VoiceControlPanelProps> = ({ settings, 
               min={40}
               max={320}
               step={5}
-              defaultValue={110}
+              defaultValue={120}
               displayValue={`${Math.round(settings.lowCutHz)} Hz`}
               accent="neutral"
               onChange={(lowCutHz) => onChange({ lowCutHz })}
@@ -260,7 +260,7 @@ export const VoiceControlPanel: React.FC<VoiceControlPanelProps> = ({ settings, 
               min={5000}
               max={18000}
               step={250}
-              defaultValue={14500}
+              defaultValue={13500}
               displayValue={`${(settings.highCutHz / 1000).toFixed(1)} kHz`}
               accent="neutral"
               onChange={(highCutHz) => onChange({ highCutHz })}

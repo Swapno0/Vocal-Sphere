@@ -7,11 +7,15 @@ import {
   QuickMoodPreset,
   TrackInfo,
 } from './types/audio';
+import { getThemeTokens, ThemeId } from './types/theme';
 import { TopBar } from './components/TopBar';
+import { ThemePicker } from './components/ThemePicker';
 import { WaveformStage } from './components/WaveformStage';
 import { VoiceControlPanel } from './components/VoiceControlPanel';
 import { ReverbPanel } from './components/ReverbPanel';
 import { ExportModal } from './components/ExportModal';
+
+const THEME_STORAGE_KEY = 'vocalsphere-ui-theme';
 
 export default function App() {
   const engineRef = useRef<AudioStudioEngine | null>(null);
@@ -22,6 +26,20 @@ export default function App() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const presetsSectionRef = useRef<HTMLElement | null>(null);
+
+  const [themeId, setThemeId] = useState<ThemeId>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
+      if (saved && ['dark', 'rainy', 'cute', 'love', 'hot', 'cool'].includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage failures
+    }
+    return 'dark';
+  });
+
+  const activeTheme = getThemeTokens(themeId);
 
   const [trackInfo, setTrackInfo] = useState<TrackInfo | null>(null);
   const [peaks, setPeaks] = useState<Float32Array | null>(null);
@@ -35,6 +53,40 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [loopEnabled, setLoopEnabled] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
+
+  // Apply purely visual theme CSS tokens to root document
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.colorScheme = activeTheme.colorScheme;
+    root.style.setProperty('--bg-canvas', activeTheme.bgCanvas);
+    root.style.setProperty('--bg-header', activeTheme.bgHeader);
+    root.style.setProperty('--bg-surface', activeTheme.bgSurface);
+    root.style.setProperty('--bg-surface-hover', activeTheme.bgSurfaceHover);
+    root.style.setProperty('--bg-inset', activeTheme.bgInset);
+    root.style.setProperty('--bg-elevated', activeTheme.bgElevated);
+    root.style.setProperty('--border-subtle', activeTheme.borderSubtle);
+    root.style.setProperty('--border-strong', activeTheme.borderStrong);
+    root.style.setProperty('--text-primary', activeTheme.textPrimary);
+    root.style.setProperty('--text-secondary', activeTheme.textSecondary);
+    root.style.setProperty('--text-muted', activeTheme.textMuted);
+    root.style.setProperty('--accent-primary', activeTheme.accentPrimary);
+    root.style.setProperty('--accent-primary-hover', activeTheme.accentPrimaryHover);
+    root.style.setProperty('--accent-primary-text', activeTheme.accentPrimaryText);
+    root.style.setProperty('--accent-primary-soft', activeTheme.accentPrimarySoft);
+    root.style.setProperty('--accent-secondary', activeTheme.accentSecondary);
+    root.style.setProperty('--accent-secondary-soft', activeTheme.accentSecondarySoft);
+    root.style.setProperty('--play-btn-bg', activeTheme.playBtnBg);
+    root.style.setProperty('--play-btn-text', activeTheme.playBtnText);
+    root.style.setProperty('--slider-track', activeTheme.sliderTrack);
+    root.style.setProperty('--slider-thumb', activeTheme.sliderThumb);
+    root.style.setProperty('--slider-thumb-border', activeTheme.sliderThumbBorder);
+
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, themeId);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [activeTheme, themeId]);
 
   // Sync live DSP graph whenever settings or compareOriginal changes
   useEffect(() => {
@@ -187,7 +239,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0B0D11] text-[#E2E8F0]">
+    <div
+      className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors"
+      style={{ backgroundImage: activeTheme.atmosphereCss }}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -217,10 +272,14 @@ export default function App() {
         }}
       />
 
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="flex-1 max-w-[1360px] w-full min-w-0 mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5">
+        {/* Visual Look & Theme Bar (purely visual, no audio effect) */}
+        <ThemePicker activeTheme={themeId} onSelectTheme={setThemeId} />
+
         <WaveformStage
           trackInfo={trackInfo}
           peaks={peaks}
+          theme={activeTheme}
           isLoading={isLoading}
           errorMsg={errorMsg}
           isPlaying={isPlaying}
@@ -242,13 +301,13 @@ export default function App() {
         {/* Quick 1-Click Mood Presets */}
         <section ref={presetsSectionRef} className="space-y-2.5">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#8C98AB]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               One-Click Starting Styles
             </h2>
             <button
               type="button"
               onClick={handleResetAll}
-              className="text-xs text-[#7B879B] hover:text-[#E2E8F0] transition-colors cursor-pointer"
+              className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               Reset all sliders
             </button>
@@ -263,14 +322,14 @@ export default function App() {
                   onClick={() => handleApplyMood(preset)}
                   className={`p-4 rounded-xl border text-left transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#17212B] border-teal-400/70'
-                      : 'bg-[#12161E] border-[#222938] hover:border-[#323C50] hover:bg-[#151A24]'
+                      ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)]'
                   }`}
                 >
-                  <div className="font-display text-sm font-semibold text-[#F8FAFC]">
+                  <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
                     {preset.label}
                   </div>
-                  <p className="text-xs text-[#8C98AB] mt-1 leading-relaxed">
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                     {preset.description}
                   </p>
                 </button>
@@ -282,12 +341,12 @@ export default function App() {
         {/* Two-Column Console Rack */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <VoiceControlPanel settings={settings} onChange={handleSettingsPatch} />
-          <ReverbPanel settings={settings} onChange={handleSettingsPatch} />
+          <ReverbPanel settings={settings} theme={activeTheme} onChange={handleSettingsPatch} />
         </div>
       </main>
 
-      <footer className="border-t border-[#1A202C] py-4 px-6">
-        <div className="max-w-[1360px] mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#64748B]">
+      <footer className="border-t border-[var(--border-subtle)] py-4 px-6 bg-[var(--bg-header)] transition-colors">
+        <div className="max-w-[1360px] mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
           <span>VocalSphere · Private Browser Audio Editing</span>
           <span>Shortcuts: Space to Play or Pause · C to Compare Original</span>
         </div>

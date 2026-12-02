@@ -1,9 +1,11 @@
 import React from 'react';
 import { AudioSettings, REVERB_SPACE_META, ReverbSpace } from '../types/audio';
+import { ThemeTokens } from '../types/theme';
 import { SliderControl } from './SliderControl';
 
 interface ReverbPanelProps {
   settings: AudioSettings;
+  theme: ThemeTokens;
   onChange: (patch: Partial<AudioSettings>) => void;
 }
 
@@ -15,7 +17,7 @@ const SPACES: ReverbSpace[] = [
   'dreamy-space',
 ];
 
-export const ReverbPanel: React.FC<ReverbPanelProps> = ({ settings, onChange }) => {
+export const ReverbPanel: React.FC<ReverbPanelProps> = ({ settings, theme, onChange }) => {
   const handleSpaceChange = (space: ReverbSpace) => {
     const meta = REVERB_SPACE_META[space];
     onChange({
@@ -26,7 +28,6 @@ export const ReverbPanel: React.FC<ReverbPanelProps> = ({ settings, onChange }) 
     });
   };
 
-  // Visual envelope points for the live Reverb Shape graphic
   const decayNorm = Math.min(1, settings.echoLengthSec / 8.0);
   const wetNorm = settings.reverbAmount / 100;
   const preDelayX = 14 + (settings.delayBeforeEchoMs / 120) * 32;
@@ -39,21 +40,23 @@ export const ReverbPanel: React.FC<ReverbPanelProps> = ({ settings, onChange }) 
   }, ${tailEndX} 74`;
 
   return (
-    <section className="rounded-xl border border-[#222938] bg-[#12161E] p-5 md:p-6 space-y-6">
+    <section className="min-w-0 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 md:p-6 space-y-6 transition-colors">
       <div>
-        <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
+        <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
           02. Reverb &amp; Space
         </h2>
-        <p className="text-xs text-[#8C98AB] mt-0.5">
+        <p className="text-xs text-[var(--text-muted)] mt-0.5">
           Place the voice inside a natural room, concert hall, or dreamy echo space.
         </p>
       </div>
 
       {/* Space Preset Selector */}
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-xs font-medium text-[#94A3B8]">Choose a Room or Space</span>
-          <span className="text-xs text-amber-400/90">
+      <div className="space-y-2 min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            Choose a Room or Space
+          </span>
+          <span className="text-xs font-medium text-[var(--accent-secondary)]">
             {REVERB_SPACE_META[settings.spaceStyle].hint}
           </span>
         </div>
@@ -66,10 +69,10 @@ export const ReverbPanel: React.FC<ReverbPanelProps> = ({ settings, onChange }) 
                 key={space}
                 type="button"
                 onClick={() => handleSpaceChange(space)}
-                className={`px-3 py-2 rounded-lg text-xs font-medium border text-left transition-colors whitespace-nowrap truncate cursor-pointer ${
+                className={`min-w-0 px-3 py-2 rounded-lg text-xs font-medium border text-left transition-colors whitespace-nowrap truncate cursor-pointer ${
                   active
-                    ? 'bg-amber-500/15 border-amber-400/70 text-amber-300 font-semibold'
-                    : 'bg-[#0B0D11] border-[#1E2430] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-[#2E384B]'
+                    ? 'bg-[var(--accent-secondary-soft)] border-[var(--accent-secondary)] text-[var(--text-primary)] font-semibold'
+                    : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                 }`}
               >
                 {REVERB_SPACE_META[space].label}
@@ -80,25 +83,33 @@ export const ReverbPanel: React.FC<ReverbPanelProps> = ({ settings, onChange }) 
       </div>
 
       {/* Live Echo Tail Visualizer */}
-      <div className="rounded-lg bg-[#0B0D11] border border-[#1E2430] p-3.5">
-        <div className="flex items-center justify-between text-[11px] text-[#7B879B] mb-1.5 font-mono tabular-nums">
+      <div className="rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)] p-3.5">
+        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1.5 font-mono tabular-nums">
           <span>Dry Voice · Echo Tail Shape</span>
           <span>
             {settings.echoLengthSec.toFixed(1)}s tail · {Math.round(settings.delayBeforeEchoMs)} ms gap
           </span>
         </div>
         <svg viewBox="0 0 320 82" className="w-full h-16 block" aria-hidden="true">
-          <line x1="8" y1="74" x2="312" y2="74" stroke="#1E2430" strokeWidth="1" />
+          <line x1="8" y1="74" x2="312" y2="74" stroke={theme.borderSubtle} strokeWidth="1" />
           <path
             d={pathD}
             fill="none"
-            stroke="#F59E0B"
+            stroke={theme.accentSecondary}
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity={Math.max(0.25, wetNorm)}
+            opacity={Math.max(0.3, wetNorm)}
           />
-          <line x1="10" y1="16" x2="10" y2="74" stroke="#14B8A6" strokeWidth="2.5" strokeLinecap="round" />
+          <line
+            x1="10"
+            y1="16"
+            x2="10"
+            y2="74"
+            stroke={theme.accentPrimary}
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
         </svg>
       </div>
 
@@ -173,7 +184,7 @@ export const ReverbPanel: React.FC<ReverbPanelProps> = ({ settings, onChange }) 
       </div>
 
       {/* Master Output Volume */}
-      <div className="pt-5 border-t border-[#1E2430]">
+      <div className="pt-5 border-t border-[var(--border-subtle)]">
         <SliderControl
           label="Final Output Volume"
           hint="Overall loudness of your edited song (built-in safety limiter prevents clipping)."

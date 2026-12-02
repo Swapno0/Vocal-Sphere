@@ -31,7 +31,11 @@ export const SliderControl: React.FC<SliderControlProps> = ({
   const zeroPct = ((0 - min) / (max - min)) * 100;
 
   const fillColor =
-    accent === 'amber' ? '#f59e0b' : accent === 'teal' ? '#14b8a6' : '#94a3b8';
+    accent === 'amber'
+      ? 'var(--accent-secondary)'
+      : accent === 'teal'
+      ? 'var(--accent-primary)'
+      : 'var(--text-secondary)';
 
   const fillStyle: React.CSSProperties = bipolar
     ? {
@@ -52,27 +56,29 @@ export const SliderControl: React.FC<SliderControlProps> = ({
   };
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-4">
+    <div className="space-y-1.5 min-w-0">
+      <div className="flex items-baseline justify-between gap-2 sm:gap-4">
         <div className="min-w-0">
           <label
             onDoubleClick={handleReset}
             title={defaultValue !== undefined ? 'Double-click to reset' : undefined}
-            className="text-sm font-medium text-[#E2E8F0] select-none cursor-default"
+            className="text-sm font-medium text-[var(--text-primary)] select-none cursor-default block"
           >
             {label}
           </label>
-          {hint && <p className="text-xs text-[#7B879B] leading-snug mt-0.5">{hint}</p>}
+          {hint && <p className="text-xs text-[var(--text-muted)] leading-snug mt-0.5">{hint}</p>}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span
-            className={`font-mono text-xs tabular-nums ${
-              accent === 'amber'
-                ? 'text-amber-400'
-                : accent === 'teal'
-                ? 'text-teal-300'
-                : 'text-slate-300'
-            }`}
+            className="font-mono text-xs tabular-nums font-medium"
+            style={{
+              color:
+                accent === 'amber'
+                  ? 'var(--accent-secondary)'
+                  : accent === 'teal'
+                  ? 'var(--accent-primary)'
+                  : 'var(--text-secondary)',
+            }}
           >
             {displayValue}
           </span>
@@ -80,7 +86,7 @@ export const SliderControl: React.FC<SliderControlProps> = ({
             <button
               type="button"
               onClick={handleReset}
-              className="text-[11px] text-[#7B879B] hover:text-[#E2E8F0] transition-colors whitespace-nowrap"
+              className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
               title="Reset slider"
             >
               Reset
@@ -91,12 +97,12 @@ export const SliderControl: React.FC<SliderControlProps> = ({
 
       <div className="relative flex items-center h-7">
         {/* Track background */}
-        <div className="absolute inset-x-0 h-1.5 rounded-full bg-[#242B38] pointer-events-none overflow-hidden">
+        <div className="absolute inset-x-0 h-1.5 rounded-full bg-[var(--slider-track)] pointer-events-none overflow-hidden">
           <div className="absolute top-0 bottom-0 rounded-full transition-[width,left] duration-75" style={fillStyle} />
         </div>
         {bipolar && (
           <div
-            className="absolute top-1/2 -translate-y-1/2 w-px h-3 bg-[#475569] pointer-events-none"
+            className="absolute top-1/2 -translate-y-1/2 w-px h-3 bg-[var(--border-strong)] pointer-events-none"
             style={{ left: `${zeroPct}%` }}
           />
         )}

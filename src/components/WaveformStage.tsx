@@ -10,11 +10,13 @@ import {
   ArrowLeftRight,
 } from 'lucide-react';
 import { TrackInfo } from '../types/audio';
+import { ThemeTokens } from '../types/theme';
 import { MeterLevels } from '../audio/audioEngine';
 
 interface WaveformStageProps {
   trackInfo: TrackInfo | null;
   peaks: Float32Array | null;
+  theme: ThemeTokens;
   isLoading: boolean;
   errorMsg: string | null;
   isPlaying: boolean;
@@ -44,6 +46,7 @@ function formatTime(seconds: number): string {
 export const WaveformStage: React.FC<WaveformStageProps> = ({
   trackInfo,
   peaks,
+  theme,
   isLoading,
   errorMsg,
   isPlaying,
@@ -69,7 +72,6 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const spectrumRef = useRef<Uint8Array>(new Uint8Array(64));
 
-  // Animate waveform playhead + live spectrum + stereo level bars
   useEffect(() => {
     let rafId = 0;
 
@@ -86,8 +88,8 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
       if (canvas && peaks && trackInfo) {
         const dpr = window.devicePixelRatio || 1;
         const rect = canvas.getBoundingClientRect();
-        const width = Math.max(300, Math.floor(rect.width * dpr));
-        const height = Math.max(120, Math.floor(rect.height * dpr));
+        const width = Math.max(100, Math.floor(rect.width * dpr));
+        const height = Math.max(80, Math.floor(rect.height * dpr));
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
@@ -99,7 +101,6 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
           const midY = height * 0.5;
           const progress = trackInfo.duration > 0 ? currentTime / trackInfo.duration : 0;
 
-          // Subtle live frequency glow behind baseline when playing
           if (isPlaying && spectrumRef.current.length > 0) {
             const bins = 40;
             const binW = width / bins;
@@ -107,17 +108,15 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
               const val = spectrumRef.current[b] / 255;
               const barH = val * height * 0.24;
               ctx.fillStyle = compareOriginal
-                ? 'rgba(148, 163, 184, 0.14)'
-                : 'rgba(245, 158, 11, 0.14)';
+                ? theme.waveformInactive
+                : theme.accentSecondarySoft;
               ctx.fillRect(b * binW, height - barH, Math.max(1, binW - 2 * dpr), barH);
             }
           }
 
-          // Center hairline
-          ctx.fillStyle = 'rgba(148, 163, 184, 0.15)';
+          ctx.fillStyle = theme.borderSubtle;
           ctx.fillRect(0, midY - 0.5, width, dpr * 0.75);
 
-          // Waveform bars
           const barCount = peaks.length;
           const slotW = width / barCount;
           const barW = Math.max(1.5 * dpr, slotW * 0.62);
@@ -129,17 +128,16 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
             const barRatio = i / barCount;
 
             if (barRatio <= progress) {
-              ctx.fillStyle = compareOriginal ? '#94A3B8' : '#14B8A6';
+              ctx.fillStyle = compareOriginal ? theme.textSecondary : theme.accentPrimary;
             } else {
-              ctx.fillStyle = '#2B3445';
+              ctx.fillStyle = theme.waveformInactive;
             }
 
             ctx.fillRect(x, midY - barH * 0.5, barW, barH);
           }
 
-          // Playhead needle
           const playX = Math.max(0, Math.min(width - 2 * dpr, progress * width));
-          ctx.fillStyle = compareOriginal ? '#E2E8F0' : '#F59E0B';
+          ctx.fillStyle = compareOriginal ? theme.textPrimary : theme.accentSecondary;
           ctx.fillRect(playX, 0, 2 * dpr, height);
         }
       }
@@ -153,7 +151,7 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [peaks, trackInfo, isPlaying, currentTime, compareOriginal, getMeters]);
+  }, [peaks, trackInfo, theme, isPlaying, currentTime, compareOriginal, getMeters]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!trackInfo || !canvasRef.current) return;
@@ -177,19 +175,21 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`rounded-xl border transition-colors bg-[#12161E] ${
-        isDragging ? 'border-teal-400 bg-[#152028]' : 'border-[#222938]'
+      className={`min-w-0 w-full rounded-xl border transition-colors ${
+        isDragging
+          ? 'border-[var(--accent-primary)] bg-[var(--bg-surface-hover)]'
+          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
       }`}
     >
       {!trackInfo ? (
-        <div className="p-8 md:p-12 flex flex-col items-center text-center max-w-2xl mx-auto">
-          <div className="w-12 h-12 rounded-xl bg-[#1A212E] border border-[#2B3445] flex items-center justify-center mb-5">
-            <Music className="w-6 h-6 text-teal-400" />
+        <div className="p-6 sm:p-8 md:p-12 flex flex-col items-center text-center max-w-2xl mx-auto">
+          <div className="w-12 h-12 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] flex items-center justify-center mb-5">
+            <Music className="w-6 h-6 text-[var(--accent-primary)]" />
           </div>
-          <h1 className="font-display text-2xl md:text-3xl font-bold text-[#F8FAFC] tracking-tight text-balance">
+          <h1 className="font-display text-2xl md:text-3xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
             Drop a song to isolate the voice and add reverb
           </h1>
-          <p className="mt-2.5 text-sm md:text-base text-[#94A3B8] max-w-xl leading-relaxed">
+          <p className="mt-2.5 text-sm md:text-base text-[var(--text-secondary)] max-w-xl leading-relaxed">
             Upload any MP3, WAV, OGG, FLAC, or M4A song. Remove background music, raise or lower
             the singer&apos;s pitch, add lush studio echo, and download in your favorite format.
           </p>
@@ -205,7 +205,7 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
               type="button"
               onClick={onOpenPicker}
               disabled={isLoading}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-teal-500 text-[#071513] hover:bg-teal-400 disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>{isLoading ? 'Loading Song...' : 'Choose Song File'}</span>
@@ -214,26 +214,26 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
               type="button"
               onClick={onLoadSample}
               disabled={isLoading}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-[#1A212E] text-[#E2E8F0] border border-[#2B3445] hover:bg-[#222A3A] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Volume2 className="w-4 h-4 text-amber-400" />
+              <Volume2 className="w-4 h-4 text-[var(--accent-secondary)]" />
               <span>Try Sample Song</span>
             </button>
           </div>
-          <p className="mt-4 text-xs text-[#64748B]">
+          <p className="mt-4 text-xs text-[var(--text-muted)]">
             Your audio stays private on your device and never leaves your browser.
           </p>
         </div>
       ) : (
-        <div className="p-5 md:p-6 space-y-5">
-          {/* Header Metadata Row (Clean Unboxed Typography) */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2 className="font-display text-base md:text-lg font-semibold text-[#F8FAFC] truncate max-w-md">
+        <div className="p-4 sm:p-5 md:p-6 space-y-5 min-w-0">
+          {/* Header Metadata Row */}
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 min-w-0">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+                <h2 className="font-display text-base md:text-lg font-semibold text-[var(--text-primary)] truncate max-w-full">
                   {trackInfo.name}
                 </h2>
-                <div className="flex items-center gap-2 text-xs text-[#8C98AB] font-mono tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)] font-mono tabular-nums">
                   <span>{(trackInfo.sampleRate / 1000).toFixed(1)} kHz</span>
                   <span aria-hidden="true">·</span>
                   <span>{trackInfo.channels > 1 ? 'Stereo' : 'Mono'}</span>
@@ -242,7 +242,9 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
                   {playbackSpeed !== 1 && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="text-amber-400">{playbackSpeed.toFixed(2)}× speed</span>
+                      <span className="text-[var(--accent-secondary)]">
+                        {playbackSpeed.toFixed(2)}× speed
+                      </span>
                     </>
                   )}
                 </div>
@@ -254,7 +256,7 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
               <button
                 type="button"
                 onClick={onOpenPicker}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1A212E] text-[#CBD5E1] border border-[#2B3445] hover:bg-[#222A3A] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Change Song</span>
@@ -263,8 +265,8 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
           </div>
 
           {/* Interactive Waveform Canvas + Stereo Level Meters */}
-          <div className="flex items-stretch gap-4">
-            <div className="relative flex-1 h-32 md:h-36 rounded-lg bg-[#0B0D11] border border-[#1E2430] overflow-hidden">
+          <div className="flex items-stretch gap-3 sm:gap-4 min-w-0">
+            <div className="relative flex-1 min-w-0 h-32 md:h-36 rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden">
               <canvas
                 ref={canvasRef}
                 onClick={handleCanvasClick}
@@ -272,7 +274,7 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
                 className="w-full h-full cursor-pointer block"
               />
               {compareOriginal && (
-                <div className="absolute top-2.5 left-3 text-xs font-medium text-[#E2E8F0] bg-[#1E2533]/90 border border-[#334155] rounded px-2 py-0.5 pointer-events-none">
+                <div className="absolute top-2.5 left-3 right-3 sm:right-auto text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded px-2 py-0.5 pointer-events-none truncate">
                   Listening to Original Song (Unedited)
                 </div>
               )}
@@ -280,37 +282,43 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
 
             {/* Dual Stereo Output Level Bars */}
             <div
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0B0D11] border border-[#1E2430]"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)] shrink-0"
               title="Live output loudness"
             >
               <div className="flex flex-col items-center gap-1 h-full">
-                <div className="relative w-2 flex-1 rounded-full bg-[#1E2533] overflow-hidden">
+                <div className="relative w-2 flex-1 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
                   <div
-                    className="absolute bottom-0 inset-x-0 rounded-full bg-gradient-to-t from-teal-500 via-teal-400 to-amber-400 transition-[height] duration-75"
-                    style={{ height: `${meterState.leftPct}%` }}
+                    className="absolute bottom-0 inset-x-0 rounded-full transition-[height] duration-75"
+                    style={{
+                      height: `${meterState.leftPct}%`,
+                      background: `linear-gradient(to top, ${theme.accentPrimary}, ${theme.accentSecondary})`,
+                    }}
                   />
                 </div>
-                <span className="font-mono text-[10px] text-[#64748B]">L</span>
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">L</span>
               </div>
               <div className="flex flex-col items-center gap-1 h-full">
-                <div className="relative w-2 flex-1 rounded-full bg-[#1E2533] overflow-hidden">
+                <div className="relative w-2 flex-1 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
                   <div
-                    className="absolute bottom-0 inset-x-0 rounded-full bg-gradient-to-t from-teal-500 via-teal-400 to-amber-400 transition-[height] duration-75"
-                    style={{ height: `${meterState.rightPct}%` }}
+                    className="absolute bottom-0 inset-x-0 rounded-full transition-[height] duration-75"
+                    style={{
+                      height: `${meterState.rightPct}%`,
+                      background: `linear-gradient(to top, ${theme.accentPrimary}, ${theme.accentSecondary})`,
+                    }}
                   />
                 </div>
-                <span className="font-mono text-[10px] text-[#64748B]">R</span>
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">R</span>
               </div>
             </div>
           </div>
 
           {/* Transport Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-            <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={onTogglePlay}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-[#F8FAFC] text-[#0B0D11] hover:bg-teal-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-[var(--play-btn-bg)] text-[var(--play-btn-text)] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                 <span>{isPlaying ? 'Pause' : 'Play'}</span>
@@ -320,7 +328,7 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
                 type="button"
                 onClick={onRestart}
                 title="Back to start"
-                className="p-2 rounded-lg bg-[#1A212E] text-[#CBD5E1] border border-[#2B3445] hover:bg-[#232C3D] hover:text-white transition-colors cursor-pointer"
+                className="p-2 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -330,18 +338,18 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
                 onClick={onToggleLoop}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   loopEnabled
-                    ? 'bg-teal-500/15 border-teal-500/50 text-teal-300'
-                    : 'bg-[#1A212E] border-[#2B3445] text-[#94A3B8] hover:text-[#E2E8F0]'
+                    ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)] text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Repeat className="w-3.5 h-3.5" />
                 <span>Repeat Song</span>
               </button>
 
-              <div className="font-mono text-xs md:text-sm tabular-nums text-[#CBD5E1] pl-2">
+              <div className="font-mono text-xs md:text-sm tabular-nums text-[var(--text-primary)] pl-1 sm:pl-2 whitespace-nowrap">
                 <span>{formatTime(currentTime)}</span>
-                <span className="text-[#475569] mx-1.5">/</span>
-                <span className="text-[#7B879B]">{formatTime(trackInfo.duration)}</span>
+                <span className="text-[var(--text-muted)] mx-1.5">/</span>
+                <span className="text-[var(--text-secondary)]">{formatTime(trackInfo.duration)}</span>
               </div>
             </div>
 
@@ -350,12 +358,12 @@ export const WaveformStage: React.FC<WaveformStageProps> = ({
               onClick={onToggleCompare}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 compareOriginal
-                  ? 'bg-amber-500/15 border-amber-400/60 text-amber-300'
-                  : 'bg-[#1A212E] border-[#2B3445] text-[#CBD5E1] hover:bg-[#232C3D] hover:text-white'
+                  ? 'bg-[var(--accent-secondary-soft)] border-[var(--accent-secondary)] text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
               }`}
             >
-              <ArrowLeftRight className="w-3.5 h-3.5" />
-              <span>{compareOriginal ? 'Hearing Original — Switch to Edited' : 'Compare Original'}</span>
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+              <span>{compareOriginal ? 'Hearing Original' : 'Compare Original'}</span>
             </button>
           </div>
         </div>

@@ -133,34 +133,41 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
     >
-      <div className="w-full max-w-xl rounded-xl border border-[#283142] bg-[#12161E] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#222938]">
-          <div>
-            <h2 id="export-modal-title" className="font-display text-lg font-semibold text-[#F8FAFC]">
+      <div className="w-full max-w-xl rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden my-auto">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-[var(--border-subtle)]">
+          <div className="min-w-0 flex-1">
+            <h2
+              id="export-modal-title"
+              className="font-display text-lg font-semibold text-[var(--text-primary)]"
+            >
               Download Edited Audio
             </h2>
-            <p className="text-xs text-[#8C98AB] mt-0.5 truncate max-w-md">{trackInfo.name}</p>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate max-w-full">
+              {trackInfo.name}
+            </p>
           </div>
           <button
             type="button"
             disabled={isExporting}
             onClick={onClose}
             aria-label="Close download modal"
-            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#1E2430] disabled:opacity-40 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-6">
           {/* Format Selection */}
           <div className="space-y-2.5">
-            <span className="text-xs font-medium text-[#94A3B8]">1. Choose File Format</span>
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              1. Choose File Format
+            </span>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {FORMAT_OPTIONS.map((opt) => {
                 const active = format === opt.id;
@@ -172,25 +179,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     onClick={() => setFormat(opt.id)}
                     className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
                       active
-                        ? 'bg-teal-500/12 border-teal-400 text-[#F8FAFC]'
-                        : 'bg-[#0B0D11] border-[#1E2430] text-[#94A3B8] hover:border-[#2F394D] hover:text-[#E2E8F0]'
+                        ? 'bg-[var(--accent-primary-soft)] border-[var(--accent-primary)] text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <div className="font-display text-sm font-semibold">{opt.title}</div>
-                    <div className="text-[11px] text-[#7B879B] mt-0.5 leading-snug">
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
                       {opt.subtitle}
                     </div>
                   </button>
                 );
               })}
             </div>
-            {m4aNote && <p className="text-xs text-amber-300">{m4aNote}</p>}
+            {m4aNote && <p className="text-xs text-[var(--accent-secondary)]">{m4aNote}</p>}
           </div>
 
           {/* Quality Selection */}
           <div className="space-y-2.5">
-            <span className="text-xs font-medium text-[#94A3B8]">2. Audio Quality</span>
-            <div className="grid grid-cols-3 gap-2 p-1 rounded-lg bg-[#0B0D11] border border-[#1E2430]">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              2. Audio Quality
+            </span>
+            <div className="grid grid-cols-3 gap-2 p-1 rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)]">
               {QUALITY_OPTIONS.map((q) => {
                 const active = quality === q.id;
                 return (
@@ -201,8 +210,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     onClick={() => setQuality(q.id)}
                     className={`px-3 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#1D2533] text-[#F8FAFC] font-semibold'
-                        : 'text-[#8C98AB] hover:text-[#E2E8F0]'
+                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {q.label}
@@ -210,27 +219,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 );
               })}
             </div>
-            <p className="text-xs text-[#7B879B]">
+            <p className="text-xs text-[var(--text-muted)]">
               {QUALITY_OPTIONS.find((q) => q.id === quality)?.detail}
               <span aria-hidden="true"> · </span>
-              Estimated size: <span className="font-mono tabular-nums text-[#CBD5E1]">{estimatedSize}</span>
+              Estimated size:{' '}
+              <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                {estimatedSize}
+              </span>
             </p>
           </div>
 
           {/* Auto Volume Balance Toggle */}
-          <label className="flex items-start gap-3 p-3.5 rounded-lg bg-[#0B0D11] border border-[#1E2430] cursor-pointer">
+          <label className="flex items-start gap-3 p-3.5 rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)] cursor-pointer">
             <input
               type="checkbox"
               checked={normalize}
               disabled={isExporting}
               onChange={(e) => setNormalize(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-[#334155] bg-[#12161E] accent-teal-500"
+              className="mt-0.5 h-4 w-4 rounded border-[var(--border-strong)] bg-[var(--bg-surface)]"
+              style={{ accentColor: 'var(--accent-primary)' }}
             />
             <div>
-              <div className="text-sm font-medium text-[#E2E8F0]">
+              <div className="text-sm font-medium text-[var(--text-primary)]">
                 Balance Final Volume Automatically
               </div>
-              <div className="text-xs text-[#7B879B]">
+              <div className="text-xs text-[var(--text-muted)]">
                 Makes sure the downloaded song plays at a full, clear volume without distortion.
               </div>
             </div>
@@ -241,13 +254,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div className="space-y-2">
               {isExporting && (
                 <>
-                  <div className="flex items-center justify-between text-xs text-[#CBD5E1]">
+                  <div className="flex items-center justify-between text-xs text-[var(--text-primary)]">
                     <span>{statusLabel}</span>
                     <span className="font-mono tabular-nums">{progress}%</span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#1E2430] overflow-hidden">
+                  <div className="h-2 rounded-full bg-[var(--bg-inset)] overflow-hidden">
                     <div
-                      className="h-full bg-teal-400 transition-[width] duration-150"
+                      className="h-full bg-[var(--accent-primary)] transition-[width] duration-150"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -255,8 +268,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               )}
 
               {doneName && !isExporting && (
-                <div className="flex items-center gap-2 text-xs text-teal-300 bg-teal-950/35 border border-teal-800/60 rounded-lg px-3.5 py-2.5">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-2 text-xs text-[var(--text-primary)] bg-[var(--accent-primary-soft)] border border-[var(--accent-primary)] rounded-lg px-3.5 py-2.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
                   <span>Saved {doneName} to your downloads folder.</span>
                 </div>
               )}
@@ -271,12 +284,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#222938] bg-[#0E1219]">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-header)]">
           <button
             type="button"
             disabled={isExporting}
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-[#94A3B8] hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 transition-colors cursor-pointer"
           >
             Close
           </button>
@@ -284,7 +297,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={isExporting}
             onClick={handleDownload}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-teal-500 text-[#071513] hover:bg-teal-400 disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>{isExporting ? 'Preparing File...' : `Save ${format.toUpperCase()}`}</span>

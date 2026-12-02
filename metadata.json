@@ -1,0 +1,6 @@
+{
+  "name": "VocalSphere",
+  "description": "Easy-to-use browser audio studio to isolate vocals, remove background music, adjust voice pitch and tone, add lush reverb, and download in WAV, MP3, OGG, and M4A/WebM formats.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -284,12 +284,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-header)]">
+        <div className="flex items-center justify-end gap-2.5 sm:gap-3 px-4 sm:px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-header)]">
           <button
             type="button"
             disabled={isExporting}
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 transition-colors cursor-pointer"
+            className="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 transition-colors cursor-pointer"
           >
             Close
           </button>
@@ -297,9 +297,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={isExporting}
             onClick={handleDownload}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 shrink-0" />
             <span>{isExporting ? 'Preparing File...' : `Save ${format.toUpperCase()}`}</span>
           </button>
         </div>

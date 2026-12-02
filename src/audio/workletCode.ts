@@ -1,6 +1,7 @@
 /**
  * Self-contained AudioWorkletProcessor code compiled via Blob URL.
- * Performs real-time STFT Spectral Mid-Side Vocal Isolation + Dual-Window Pitch Shifting.
+ * Performs real-time STFT Spectral Mid-Side Vocal Isolation + Harmonic Prominence
+ * + Wiener Bleed Gate + Dual-Window Pitch Shifting.
  */
 export const VOCAL_WORKLET_CODE = `
 function fftInPlace(real, imag, inverse) {
@@ -89,22 +90,27 @@ class VocalProcessor extends AudioWorkletProcessor {
     this.imagL = new Float32Array(this.N);
     this.realR = new Float32Array(this.N);
     this.imagR = new Float32Array(this.N);
+
+    this.eMArr = new Float32Array(this.halfN + 1);
+    this.eSArr = new Float32Array(this.halfN + 1);
+    this.rawMask = new Float32Array(this.halfN + 1);
     this.prevMask = new Float32Array(this.halfN + 1);
+    this.prevGate = 1.0;
 
     const binHz = sampleRate / this.N;
     this.vocalWeight = new Float32Array(this.halfN + 1);
     for (let k = 0; k <= this.halfN; k++) {
       const hz = k * binHz;
-      if (hz < 110) {
-        this.vocalWeight[k] = 0.015;
-      } else if (hz < 220) {
-        this.vocalWeight[k] = 0.015 + 0.985 * ((hz - 110) / 110);
+      if (hz < 90) {
+        this.vocalWeight[k] = 0.04;
+      } else if (hz < 185) {
+        this.vocalWeight[k] = 0.04 + 0.96 * ((hz - 90) / 95);
       } else if (hz <= 5800) {
         this.vocalWeight[k] = 1.0;
-      } else if (hz <= 9200) {
-        this.vocalWeight[k] = 1.0 - 0.85 * ((hz - 5800) / 3400);
+      } else if (hz <= 8500) {
+        this.vocalWeight[k] = 1.0 - 0.88 * ((hz - 5800) / 2700);
       } else {
-        this.vocalWeight[k] = 0.12;
+        this.vocalWeight[k] = 0.08;
       }
     }
 
@@ -121,8 +127,9 @@ class VocalProcessor extends AudioWorkletProcessor {
     const N = this.N;
     const halfN = this.halfN;
     const effRemoval = isFullMode > 0.5 ? removal * 0.25 : removal;
-    const beta = 0.25 + 1.8 * effRemoval + 14.0 * Math.pow(effRemoval, 3.2);
-    const maskPower = 1.2 + 2.0 * effRemoval;
+    const beta = 0.75 + 3.4 * effRemoval + 1.6 * effRemoval * cleanup;
+    const maskPower = 1.0 + 0.65 * effRemoval;
+    const invNormSq = 1 / (1024 * 1024);
 
     const frameStart = (this.inWrite - N) & this.bufMask;
     for (let i = 0; i < N; i++) {
@@ -138,32 +145,8 @@ class VocalProcessor extends AudioWorkletProcessor {
     fftInPlace(this.realR, this.imagR, false);
 
     const binHz = sampleRate / N;
-    let frameSideSum = 0;
-    let frameCenterVocalEnergy = 0;
-    let vocalBinsCount = 0;
-    for (let k = 4; k <= halfN; k++) {
-      const lr = this.realL[k];
-      const li = this.imagL[k];
-      const rr = this.realR[k];
-      const ri = this.imagR[k];
-      const sr = 0.5 * (lr - rr);
-      const si = 0.5 * (li - ri);
-      const mr = 0.5 * (lr + rr);
-      const mi = 0.5 * (li + ri);
-      frameSideSum += sr * sr + si * si;
-      const hz = k * binHz;
-      if (hz >= 220 && hz <= 4200) {
-        frameCenterVocalEnergy += Math.max(0, mr * mr + mi * mi - (sr * sr + si * si) * 2.0);
-        vocalBinsCount++;
-      }
-    }
-    const avgSideFloor = frameSideSum / (halfN - 3);
-    const avgVocalActivity = vocalBinsCount > 0 ? frameCenterVocalEnergy / vocalBinsCount : 0;
-    const gateThreshold = (0.0004 + cleanup * 0.012) * Math.max(1, avgSideFloor * 0.12);
-    const frameGate =
-      isKaraoke < 0.5 && effRemoval > 0.45 && cleanup > 0.05
-        ? Math.min(1, Math.max(0.02, avgVocalActivity / (avgVocalActivity + gateThreshold)))
-        : 1;
+    let midCoreSum = 0;
+    let sideCoreSum = 0;
 
     for (let k = 0; k <= halfN; k++) {
       const lr = this.realL[k];
@@ -176,8 +159,16 @@ class VocalProcessor extends AudioWorkletProcessor {
       const sr = 0.5 * (lr - rr);
       const si = 0.5 * (li - ri);
 
-      const eM = mr * mr + mi * mi;
-      const eS = sr * sr + si * si;
+      const eM = (mr * mr + mi * mi) * invNormSq;
+      const eS = (sr * sr + si * si) * invNormSq;
+      this.eMArr[k] = eM;
+      this.eSArr[k] = eS;
+
+      const hz = k * binHz;
+      if (hz >= 180 && hz <= 4200) {
+        midCoreSum += eM;
+        sideCoreSum += eS;
+      }
 
       let centerRatio = (eM - beta * eS) / (eM + eS + 1e-12);
       if (centerRatio < 0) centerRatio = 0;
@@ -185,14 +176,55 @@ class VocalProcessor extends AudioWorkletProcessor {
       let centerMask = Math.pow(centerRatio, maskPower);
 
       if (isKaraoke < 0.5 && cleanup > 0.01 && effRemoval > 0.2) {
-        const bleedThreshold = eS * (1.2 + cleanup * 7.5) + avgSideFloor * (0.15 + cleanup * 1.4);
-        const wiener = Math.max(0, (eM - bleedThreshold) / (eM + 1e-12));
-        centerMask *= (1 - cleanup * 0.85) + cleanup * 0.85 * wiener;
+        const bleedThresh = eS * (1.2 + cleanup * 3.2);
+        const wiener = Math.max(0, (eM - bleedThresh) / (eM + 1e-12));
+        const wienerBlend = cleanup * 0.72;
+        centerMask *= (1 - wienerBlend) + wienerBlend * wiener;
       }
 
+      this.rawMask[k] = centerMask;
+    }
+
+    // Level-independent Vocal Dominance Gate (never crushes wet/soft singing, ducks pure music gaps)
+    let frameGate = 1.0;
+    if (isKaraoke < 0.5 && effRemoval > 0.35 && cleanup > 0.02) {
+      const sideThreshRatio = 1.15 + cleanup * 1.1;
+      const excessMid = Math.max(0, midCoreSum - sideCoreSum * sideThreshRatio);
+      const dominance = excessMid / (midCoreSum + 1e-12);
+      const openPoint = 0.14 + cleanup * 0.14;
+      const normDom = Math.min(1.0, dominance / openPoint);
+      const gateFloor = Math.max(0.08, 1.0 - cleanup * 0.92);
+      const smoothCurve = normDom * normDom * (3 - 2 * normDom);
+      const rawGate = gateFloor + (1.0 - gateFloor) * smoothCurve;
+      const coeff = rawGate > this.prevGate ? 0.65 : 0.09;
+      this.prevGate = this.prevGate * (1 - coeff) + rawGate * coeff;
+      frameGate = this.prevGate;
+    } else {
+      this.prevGate = 1.0;
+    }
+
+    const musicKeep = effRemoval >= 0.98 ? 0 : Math.pow(1.0 - effRemoval, 1.8);
+    const vocalMakeup = isKaraoke > 0.5 ? 1.0 : 1.0 + effRemoval * 0.32;
+    const effectiveVoiceGain = voiceGain * vocalMakeup;
+
+    for (let k = 0; k <= halfN; k++) {
+      const lr = this.realL[k];
+      const li = this.imagL[k];
+      const rr = this.realR[k];
+      const ri = this.imagR[k];
+
+      const mr = 0.5 * (lr + rr);
+      const mi = 0.5 * (li + ri);
+
+      // 3-bin frequency smoothing eliminates watery/shaky bin flutter
+      const prevK = k > 0 ? this.rawMask[k - 1] : this.rawMask[k];
+      const nextK = k < halfN ? this.rawMask[k + 1] : this.rawMask[k];
+      const freqSmoothed = 0.22 * prevK + 0.56 * this.rawMask[k] + 0.22 * nextK;
+
       const targetMask =
-        centerMask * (1 - effRemoval * (1 - this.vocalWeight[k])) * frameGate;
-      const smoothMask = this.prevMask[k] * 0.38 + targetMask * 0.62;
+        freqSmoothed * (1 - effRemoval * (1 - this.vocalWeight[k])) * frameGate;
+      const tCoeff = targetMask > this.prevMask[k] ? 0.62 : 0.24;
+      const smoothMask = this.prevMask[k] * (1 - tCoeff) + targetMask * tCoeff;
       this.prevMask[k] = smoothMask;
 
       const vr = mr * smoothMask;
@@ -212,11 +244,10 @@ class VocalProcessor extends AudioWorkletProcessor {
         outBinRR = brr + vr * keepCenterForBass;
         outBinRI = bri + vi * keepCenterForBass;
       } else {
-        const musicKeep = Math.pow(1.0 - effRemoval, 1.45);
-        outBinLR = vr * voiceGain + blr * musicKeep;
-        outBinLI = vi * voiceGain + bli * musicKeep;
-        outBinRR = vr * voiceGain + brr * musicKeep;
-        outBinRI = vi * voiceGain + bri * musicKeep;
+        outBinLR = vr * effectiveVoiceGain + blr * musicKeep;
+        outBinLI = vi * effectiveVoiceGain + bli * musicKeep;
+        outBinRR = vr * effectiveVoiceGain + brr * musicKeep;
+        outBinRI = vi * effectiveVoiceGain + bri * musicKeep;
       }
 
       this.realL[k] = outBinLR;

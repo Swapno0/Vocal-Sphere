@@ -105,27 +105,33 @@ export async function processOfflineVocalAndPitch(
   const realR = new Float32Array(N);
   const imagR = new Float32Array(N);
 
-  const beta = 0.25 + 1.8 * effectiveRemoval + 14.0 * Math.pow(effectiveRemoval, 3.2);
-  const maskPower = 1.2 + 2.0 * effectiveRemoval;
+  const beta = 0.75 + 3.4 * effectiveRemoval + 1.6 * effectiveRemoval * cleanup;
+  const maskPower = 1.0 + 0.65 * effectiveRemoval;
+  const invNormSq = 1 / (1024 * 1024);
   const binHz = sampleRate / N;
 
   const vocalWeight = new Float32Array(halfN + 1);
   for (let k = 0; k <= halfN; k++) {
     const hz = k * binHz;
-    if (hz < 110) {
-      vocalWeight[k] = 0.015;
-    } else if (hz < 220) {
-      vocalWeight[k] = 0.015 + 0.985 * ((hz - 110) / 110);
+    if (hz < 90) {
+      vocalWeight[k] = 0.04;
+    } else if (hz < 185) {
+      vocalWeight[k] = 0.04 + 0.96 * ((hz - 90) / 95);
     } else if (hz <= 5800) {
       vocalWeight[k] = 1.0;
-    } else if (hz <= 9200) {
-      vocalWeight[k] = 1.0 - 0.85 * ((hz - 5800) / 3400);
+    } else if (hz <= 8500) {
+      vocalWeight[k] = 1.0 - 0.88 * ((hz - 5800) / 2700);
     } else {
-      vocalWeight[k] = 0.12;
+      vocalWeight[k] = 0.08;
     }
   }
 
+  const rawMask = new Float32Array(halfN + 1);
   const prevMask = new Float32Array(halfN + 1);
+  let prevGate = 1.0;
+  const musicKeep = effectiveRemoval >= 0.98 ? 0 : Math.pow(1.0 - effectiveRemoval, 1.8);
+  const vocalMakeup = isKaraoke ? 1.0 : 1.0 + effectiveRemoval * 0.32;
+  const effectiveVoiceGain = voiceLinear * vocalMakeup;
 
   const totalFrames = Math.ceil((totalSamples + N) / H);
   for (let frame = 0; frame < totalFrames; frame++) {
@@ -148,32 +154,8 @@ export async function processOfflineVocalAndPitch(
     fftInPlace(realL, imagL, false);
     fftInPlace(realR, imagR, false);
 
-    let frameSideSum = 0;
-    let frameCenterVocalEnergy = 0;
-    let vocalBinsCount = 0;
-    for (let k = 4; k <= halfN; k++) {
-      const lr = realL[k];
-      const li = imagL[k];
-      const rr = realR[k];
-      const ri = imagR[k];
-      const sr = 0.5 * (lr - rr);
-      const si = 0.5 * (li - ri);
-      const mr = 0.5 * (lr + rr);
-      const mi = 0.5 * (li + ri);
-      frameSideSum += sr * sr + si * si;
-      const hz = k * binHz;
-      if (hz >= 220 && hz <= 4200) {
-        frameCenterVocalEnergy += Math.max(0, mr * mr + mi * mi - (sr * sr + si * si) * 2.0);
-        vocalBinsCount++;
-      }
-    }
-    const avgSideFloor = frameSideSum / (halfN - 3);
-    const avgVocalActivity = vocalBinsCount > 0 ? frameCenterVocalEnergy / vocalBinsCount : 0;
-    const gateThreshold = (0.0004 + cleanup * 0.012) * Math.max(1, avgSideFloor * 0.12);
-    const frameGate =
-      !isKaraoke && effectiveRemoval > 0.45 && cleanup > 0.05
-        ? Math.min(1, Math.max(0.02, avgVocalActivity / (avgVocalActivity + gateThreshold)))
-        : 1;
+    let midCoreSum = 0;
+    let sideCoreSum = 0;
 
     for (let k = 0; k <= halfN; k++) {
       const lr = realL[k];
@@ -186,8 +168,14 @@ export async function processOfflineVocalAndPitch(
       const sr = 0.5 * (lr - rr);
       const si = 0.5 * (li - ri);
 
-      const eM = mr * mr + mi * mi;
-      const eS = sr * sr + si * si;
+      const eM = (mr * mr + mi * mi) * invNormSq;
+      const eS = (sr * sr + si * si) * invNormSq;
+
+      const hz = k * binHz;
+      if (hz >= 180 && hz <= 4200) {
+        midCoreSum += eM;
+        sideCoreSum += eS;
+      }
 
       let centerRatio = (eM - beta * eS) / (eM + eS + 1e-12);
       if (centerRatio < 0) centerRatio = 0;
@@ -195,14 +183,49 @@ export async function processOfflineVocalAndPitch(
       let centerMask = Math.pow(centerRatio, maskPower);
 
       if (!isKaraoke && cleanup > 0.01 && effectiveRemoval > 0.2) {
-        const bleedThreshold = eS * (1.2 + cleanup * 7.5) + avgSideFloor * (0.15 + cleanup * 1.4);
-        const wiener = Math.max(0, (eM - bleedThreshold) / (eM + 1e-12));
-        centerMask *= (1 - cleanup * 0.85) + cleanup * 0.85 * wiener;
+        const bleedThresh = eS * (1.2 + cleanup * 3.2);
+        const wiener = Math.max(0, (eM - bleedThresh) / (eM + 1e-12));
+        const wienerBlend = cleanup * 0.72;
+        centerMask *= (1 - wienerBlend) + wienerBlend * wiener;
       }
 
+      rawMask[k] = centerMask;
+    }
+
+    let frameGate = 1.0;
+    if (!isKaraoke && effectiveRemoval > 0.35 && cleanup > 0.02) {
+      const sideThreshRatio = 1.15 + cleanup * 1.1;
+      const excessMid = Math.max(0, midCoreSum - sideCoreSum * sideThreshRatio);
+      const dominance = excessMid / (midCoreSum + 1e-12);
+      const openPoint = 0.14 + cleanup * 0.14;
+      const normDom = Math.min(1.0, dominance / openPoint);
+      const gateFloor = Math.max(0.08, 1.0 - cleanup * 0.92);
+      const smoothCurve = normDom * normDom * (3 - 2 * normDom);
+      const rawGate = gateFloor + (1.0 - gateFloor) * smoothCurve;
+      const coeff = rawGate > prevGate ? 0.65 : 0.09;
+      prevGate = prevGate * (1 - coeff) + rawGate * coeff;
+      frameGate = prevGate;
+    } else {
+      prevGate = 1.0;
+    }
+
+    for (let k = 0; k <= halfN; k++) {
+      const lr = realL[k];
+      const li = imagL[k];
+      const rr = realR[k];
+      const ri = imagR[k];
+
+      const mr = 0.5 * (lr + rr);
+      const mi = 0.5 * (li + ri);
+
+      const prevK = k > 0 ? rawMask[k - 1] : rawMask[k];
+      const nextK = k < halfN ? rawMask[k + 1] : rawMask[k];
+      const freqSmoothed = 0.22 * prevK + 0.56 * rawMask[k] + 0.22 * nextK;
+
       const targetMask =
-        centerMask * (1 - effectiveRemoval * (1 - vocalWeight[k])) * frameGate;
-      const smoothMask = prevMask[k] * 0.38 + targetMask * 0.62;
+        freqSmoothed * (1 - effectiveRemoval * (1 - vocalWeight[k])) * frameGate;
+      const tCoeff = targetMask > prevMask[k] ? 0.62 : 0.24;
+      const smoothMask = prevMask[k] * (1 - tCoeff) + targetMask * tCoeff;
       prevMask[k] = smoothMask;
 
       const vr = mr * smoothMask;
@@ -226,11 +249,10 @@ export async function processOfflineVocalAndPitch(
         outBinRR = brr + vr * keepCenterForBass;
         outBinRI = bri + vi * keepCenterForBass;
       } else {
-        const musicKeep = Math.pow(1.0 - effectiveRemoval, 1.45);
-        outBinLR = vr * voiceLinear + blr * musicKeep;
-        outBinLI = vi * voiceLinear + bli * musicKeep;
-        outBinRR = vr * voiceLinear + brr * musicKeep;
-        outBinRI = vi * voiceLinear + bri * musicKeep;
+        outBinLR = vr * effectiveVoiceGain + blr * musicKeep;
+        outBinLI = vi * effectiveVoiceGain + bli * musicKeep;
+        outBinRR = vr * effectiveVoiceGain + brr * musicKeep;
+        outBinRI = vi * effectiveVoiceGain + bri * musicKeep;
       }
 
       realL[k] = outBinLR;
